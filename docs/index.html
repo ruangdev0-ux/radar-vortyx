@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar Vortyx (demonstração)</title>
+<meta name="description" content="Demonstração do Radar Vortyx, ferramenta de prospecção de clientes, com dados fictícios.">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--sub:#94a3b8;--ok:#16a34a;--azul:#3b82f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:820px;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 2px}p.sub{color:var(--sub);margin:0 0 16px}
+.painel{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--sub);margin:8px 0 4px}
+input[type=text]{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;align-items:center;gap:6px;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--txt);font-size:.9rem;cursor:pointer}
+button,a.btn{border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:.95rem;cursor:pointer;text-decoration:none;display:inline-block}
+.primario{background:var(--azul);color:#fff}.verde{background:var(--ok);color:#fff}.cinza{background:var(--line);color:var(--txt)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.abas{display:flex;gap:6px;margin:16px 0 8px;flex-wrap:wrap}.abas button.ativa{background:var(--azul);color:#fff}
+.card{background:var(--card);border-radius:12px;padding:16px;margin:10px 0}
+.card h2{margin:0 0 4px;font-size:1.1rem}.meta{color:var(--sub);font-size:.88rem;line-height:1.5}
+pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:8px;font-family:inherit;font-size:.92rem;margin:10px 0 0}
+#status{color:var(--sub);min-height:1.4em;margin-top:10px;font-size:.9rem}
+.vazio{color:var(--sub);text-align:center;padding:24px}
+.tag{display:inline-block;background:var(--bg);border-radius:6px;padding:2px 8px;font-size:.8rem;margin-left:6px;font-weight:500}
+.demo{background:#422006;color:#fde68a;border:1px solid #a16207;border-radius:10px;padding:10px 12px;font-size:.9rem;margin:0 0 12px}.meta a{color:#93c5fd}.aviso{color:#fbbf24;font-size:.88rem;margin-top:6px}
+footer{color:var(--sub);font-size:.8rem;text-align:center;margin:24px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>📡 Radar Vortyx</h1>
+  <p class="sub">Empresas com telefone ou e-mail (Receita Federal), sem quem já tem site no mapa, com a mensagem pronta. O envio é sempre feito por você.</p>
+  <p class="demo"><strong>Versão de demonstração.</strong> As empresas, os telefones e os endereços abaixo são fictícios, e a busca não consulta nenhuma base real. A versão completa, com a base da Receita Federal e o OpenStreetMap, é privada.</p>
+
+  <section class="painel">
+    <label for="cidade">Cidade (fixa na demonstração)</label>
+    <input id="cidade" type="text" value="Cidade Exemplo - UF" disabled>
+    <label>Nichos</label>
+    <div class="chips" id="nichos"></div>
+    <div class="acoes">
+      <button class="primario" id="buscar">Buscar empresas</button>
+      <button class="cinza" id="marcarTodos">Marcar/desmarcar todos</button>
+      <button class="cinza" id="atualizar" title="Apaga os status e começa a demonstração de novo">Recomeçar demonstração</button>
+    </div>
+    <div id="status"></div>
+  </section>
+
+  <div class="abas" id="abas"></div>
+  <div id="lista"></div>
+
+  <footer>Demonstração com dados fictícios · Os status ficam salvos só neste navegador · Projeto de <a href="https://ruangdev0-ux.github.io/ruan-gomes-dev" style="color:#93c5fd">Ruan Gomes</a></footer>
+</main>
+
+<script>
+const LIMITE_DIARIO = 10;
+const ASSINATURA = "Ruan, da Vortyx";
+const SITE = "somosvortyx.com.br";
+const INSTAGRAM = "@somosvortyx";
+
+const NICHOS = {
+  "Ótica": {busca: "uma ótica", gancho: "mostrar armações, marcas e agendar exame de vista pelo celular"},
+  "Cafeteria": {busca: "um café", gancho: "mostrar o cardápio e receber pedidos online"},
+  "Restaurante": {busca: "onde comer", gancho: "mostrar o cardápio, horários e receber pedidos online"},
+  "Salão de beleza": {busca: "um salão", gancho: "mostrar os serviços e receber agendamentos online"},
+  "Clínica de estética": {busca: "uma clínica de estética", gancho: "apresentar os procedimentos e receber agendamentos online"},
+  "Pet shop": {busca: "um pet shop", gancho: "mostrar banho e tosa, produtos e receber agendamentos"},
+  "Padaria": {busca: "uma padaria", gancho: "mostrar os produtos do dia e receber encomendas"},
+  "Academia": {busca: "uma academia", gancho: "mostrar planos, horários e atrair alunos novos"},
+  "Imobiliária": {busca: "um imóvel", gancho: "mostrar os imóveis com fotos e receber contatos de interessados"},
+  "Oficina mecânica": {busca: "uma oficina", gancho: "mostrar os serviços e receber pedidos de orçamento online"},
+  "Dentista": {busca: "um dentista", gancho: "apresentar os tratamentos e receber agendamentos"},
+  "Loja de roupas": {busca: "uma loja de roupas", gancho: "mostrar as novidades e vender online"},
+  "Farmácia": {busca: "uma farmácia", gancho: "mostrar produtos, horários e receber pedidos"},
+};
+const STATUS = {novo:"Novos", enviado:"Enviados", respondeu:"Responderam", fechou:"Fecharam", sem_interesse:"Sem interesse"};
+
+// ---------- armazenamento local ----------
+// Só ficam salvos os contatos que você já trabalhou (enviado, pulado etc.). A lista completa da
+// cidade vem da base a cada busca, então cidades grandes não estouram o limite do navegador.
+const CHAVE = "radar-vortyx-demo:v1";
+function carregar(){ try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } }
+function gravar(db){
+  try { localStorage.setItem(CHAVE, JSON.stringify(db)); return true; }
+  catch { $("status").textContent = "⚠️ Não consegui salvar neste navegador (memória cheia ou modo anônimo)."; return false; }
+}
+let db = carregar();
+for(const e of Object.values(db)){ if(e.cidade) e.cidade = e.cidade.replace(/,\s*([A-Z]{2})$/, " - $1"); }
+
+// ---------- utilitários ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const semAcento = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const chaveNome = t => semAcento(t).replace(/[^a-z0-9]/g,"");
+const num = n => n.toLocaleString("pt-BR");
+function normalizarTelefone(t){
+  if(!t) return null;
+  let d = String(t).split(/[;,\/]/)[0].replace(/\D/g,"").replace(/^0+/,"");
+  if(!d.startsWith("55")) d = "55"+d;
+  return (d.length===12 || d.length===13) ? d : null;
+}
+const ehCelular = n => n && n.length===13 && n[4]==="9";
+const chaveTel = t => { const n = normalizarTelefone(t); return n ? n.slice(2,4) + n.slice(-8) : null; };
+const temContato = e => !!(normalizarTelefone(e.telefone) || e.email);
+const PROVEDORES = new Set(["gmail.com","gmail.com.br","hotmail.com","hotmail.com.br","outlook.com","outlook.com.br","live.com","live.com.br",
+  "msn.com","yahoo.com","yahoo.com.br","ymail.com","bol.com.br","uol.com.br","terra.com.br","ig.com.br","icloud.com","me.com","globo.com",
+  "globomail.com","r7.com","zipmail.com.br","oi.com.br","aol.com","protonmail.com","proton.me","pop.com.br","superig.com.br","yandex.com"]);
+function dominioProprio(email){
+  const d = (email || "").split("@")[1];
+  return d && !PROVEDORES.has(d) ? d : null;
+}
+function formatarCnpj(c){ return c && c.length === 14 ? `${c.slice(0,2)}.${c.slice(2,5)}.${c.slice(5,8)}/${c.slice(8,12)}-${c.slice(12)}` : c; }
+function embaralho(s){ let h = 2166136261; for(const ch of s){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function pontuar(e){
+  if(e.site) return 0;
+  let n = 0; const tel = normalizarTelefone(e.telefone);
+  if(tel){ n += 3; if(ehCelular(tel)) n += 2; }
+  else if(e.email) n += 1;
+  if(e.instagram) n += 1; if(e.endereco) n += 1;
+  if(dominioProprio(e.email)) n -= 2;          // e-mail com domínio próprio: pode já ter site
+  return Math.max(n, 0);
+}
+// ---------- mensagens de venda ----------
+const DIAS_LEMBRETE = [2, 4, 7];   // dias depois do contato anterior
+const DIA = 24 * 3600 * 1000;
+function infoNicho(e){
+  const n = NICHOS[e.nicho] || {};
+  return {gancho: n.gancho || "aparecer no Google e atrair clientes novos", busca: n.busca || "o que vocês oferecem"};
+}
+function mensagem(e){
+  const {gancho, busca} = infoNicho(e);
+  return `Olá, tudo bem? Falo com o responsável por ${e.nome}?\n\n` +
+    `Sou o ${ASSINATURA}. Vi que vocês ainda não têm um site próprio, e hoje, quando alguém procura ${busca} no Google, ` +
+    `quem tem site aparece na frente e passa muito mais confiança na hora de escolher.\n` +
+    `A gente cria sites profissionais e rápidos para ${gancho}, com um botão que leva o cliente direto pro seu WhatsApp. ` +
+    `Posso te mandar um modelo de como ficaria o site de vocês? É sem compromisso.\n\n` +
+    `Pode conhecer nosso trabalho em ${SITE} ou no Instagram ${INSTAGRAM}.`;
+}
+function lembrete(e, n){
+  const {gancho} = infoNicho(e);
+  return [
+    `Oi, tudo bem? Passando pra saber se você conseguiu ver minha mensagem sobre o site de vocês.\n\n` +
+      `Posso te mandar o modelo? Leva menos de 1 minuto pra dar uma olhada.`,
+    `Oi! Fiquei pensando em como poderia ficar o site de vocês: uma página bonita para ${gancho}, ` +
+      `que aparece no Google quando procuram por vocês.\n\nQuer que eu te mostre uma prévia? Se fizer sentido, a gente conversa sobre os detalhes.`,
+    `Oi, tudo bem? Sei que a rotina é corrida, então vou deixar o meu contato aqui.\n\n` +
+      `Quando quiser colocar ${e.nome} na internet com um site profissional, é só me chamar que eu te ajudo em tudo, do começo ao fim.\n\n` +
+      `Pode conhecer nosso trabalho em ${SITE} ou no Instagram ${INSTAGRAM}.`,
+  ][n - 1];
+}
+function proximoLembrete(e){
+  const feitos = e.lembretes || 0;
+  if(e.status !== "enviado" || feitos >= DIAS_LEMBRETE.length) return null;
+  const quando = (e.ultimoContato || e.enviadoEm || Date.now()) + DIAS_LEMBRETE[feitos] * DIA;
+  return {numero: feitos + 1, quando, devido: Date.now() >= quando};
+}
+function linkWhats(e, texto = mensagem(e), telefone = e.telefone){
+  const n = normalizarTelefone(telefone);
+  return n ? "#demo" : null;
+}
+function linkEmail(e, texto = mensagem(e), assunto = `Site para ${e.nome}`){
+  return e.email ? "#demo" : null;
+}
+
+// ---------- lista da cidade + contatos trabalhados ----------
+let catalogo = new Map();
+let cidadeAtual = "";
+function montarCatalogo(cidade, lista){
+  cidadeAtual = cidade;
+  catalogo = new Map(lista.map(e => [e.id, Object.assign(e, {status: "novo"})]));
+}
+function entrada(id){ return db[id] ? {...(catalogo.get(id) || {}), ...db[id]} : catalogo.get(id) || null; }
+function todas(){
+  const lista = [];
+  for(const id of catalogo.keys()) lista.push(entrada(id));
+  for(const id in db) if(!catalogo.has(id)) lista.push(db[id]);
+  return lista;
+}
+
+// ---------- interface ----------
+let aba = "dia";
+let filtroCidade = "";
+let mostrar = 50;
+
+function montarNichos(marcados){
+  $("nichos").innerHTML = Object.keys(NICHOS).map((n,i) =>
+    `<label><input type="checkbox" value="${esc(n)}" ${(marcados ? marcados.includes(n) : i<10) ? "checked" : ""}> ${esc(n)}</label>`).join("");
+}
+function nichosMarcados(){ return [...document.querySelectorAll("#nichos input:checked")].map(i => i.value); }
+
+function visivel(e){ return !e.site && temContato(e) && (!filtroCidade || e.cidade === filtroCidade); }
+function ordenar(lista){
+  const chave = new Map(lista.map(e => [e.id, [pontuar(e), embaralho(e.id)]]));
+  return lista.sort((a,b) => chave.get(b.id)[0] - chave.get(a.id)[0] || chave.get(a.id)[1] - chave.get(b.id)[1]);
+}
+function lembretesDeHoje(lista){
+  return lista.filter(e => proximoLembrete(e)?.devido).sort((a,b) => proximoLembrete(a).quando - proximoLembrete(b).quando);
+}
+function listaDoDia(lista){ return ordenar(lista.filter(e => e.status === "novo")).slice(0, LIMITE_DIARIO); }
+function renderAbas(lista){
+  const c = {dia: listaDoDia(lista).length, lembretes: lembretesDeHoje(lista).length};
+  for(const s in STATUS) c[s] = lista.filter(e => e.status === s).length;
+  const abas = [["dia","Lista do dia"], ["lembretes","Lembretes de hoje"], ...Object.entries(STATUS)];
+  const cidades = [...new Set([...Object.values(db).map(e => e.cidade), cidadeAtual].filter(Boolean))].sort();
+  const seletor = cidades.length > 1 ? `<select id="filtroCidade" style="padding:9px;border-radius:8px;background:var(--card);color:var(--txt);border:1px solid var(--line)">
+      <option value="">Todas as cidades</option>${cidades.map(c => `<option ${c===filtroCidade?"selected":""}>${esc(c)}</option>`).join("")}</select>` : "";
+  $("abas").innerHTML = seletor + abas.map(([k,rotulo]) =>
+    `<button class="cinza ${aba===k?"ativa":""}" data-aba="${k}">${rotulo} (${num(c[k])})</button>`).join("");
+  return c;
+}
+function card(e){
+  const link = linkWhats(e);
+  const link2 = e.telefone2 ? linkWhats(e, mensagem(e), e.telefone2) : null;
+  const mail = linkEmail(e);
+  const dominio = dominioProprio(e.email);
+  const google = "#demo";
+  const prox = proximoLembrete(e);
+  const textoLembrete = prox ? lembrete(e, prox.numero) : null;
+  const linkLembrete = prox ? (linkWhats(e, textoLembrete) || linkEmail(e, textoLembrete, `Re: Site para ${e.nome}`)) : null;
+  const dias = prox ? Math.ceil((prox.quando - Date.now()) / DIA) : 0;
+  const blocoLembrete = prox ? `
+    <div class="meta" style="margin-top:8px">${prox.devido ? "⏰ Lembrete " + prox.numero + " de 3: é hoje!" : "Próximo lembrete (" + prox.numero + " de 3) em " + dias + " dia" + (dias > 1 ? "s" : "")}</div>
+    ${prox.devido ? `<pre>${esc(textoLembrete)}</pre>` : ""}` : (e.status === "enviado" ? `<div class="meta" style="margin-top:8px">Os 3 lembretes já foram enviados.</div>` : "");
+  const botoesStatus = e.status === "novo" ? `
+      ${link ? `<a class="btn verde" href="${esc(link)}" target="_blank" rel="noopener" data-acao="enviado" data-id="${esc(e.id)}">Abrir no WhatsApp</a>` : ""}
+      ${link2 ? `<a class="btn cinza" href="${esc(link2)}" target="_blank" rel="noopener" data-acao="enviado" data-id="${esc(e.id)}">WhatsApp do 2º número</a>` : ""}
+      ${mail ? `<a class="btn ${link ? "cinza" : "verde"}" href="${esc(mail)}" data-acao="enviado" data-id="${esc(e.id)}">Enviar e-mail</a>` : ""}
+      <a class="btn cinza" href="${esc(google)}" target="_blank" rel="noopener">Conferir no Google</a>
+      <button class="cinza" data-acao="sem_interesse" data-id="${esc(e.id)}">Pular</button>` : `
+      ${prox?.devido && linkLembrete ? `<a class="btn verde" href="${esc(linkLembrete)}" ${linkLembrete.startsWith("mailto:") ? "" : `target="_blank" rel="noopener"`} data-acao="lembrete" data-id="${esc(e.id)}">Enviar lembrete ${prox.numero}</a>` : ""}
+      <button class="cinza" data-acao="respondeu" data-id="${esc(e.id)}">Respondeu</button>
+      <button class="cinza" data-acao="fechou" data-id="${esc(e.id)}">Fechou</button>
+      <button class="cinza" data-acao="sem_interesse" data-id="${esc(e.id)}">Sem interesse</button>
+      <button class="cinza" data-acao="novo" data-id="${esc(e.id)}">Voltar para novos</button>`;
+  const contatos = [mascarar(e.telefone), mascarar(e.telefone2), e.email].filter(Boolean).map(esc).join(" · ");
+  return `<section class="card">
+    <h2>${esc(e.nome)}<span class="tag">nota ${pontuar(e)}</span>${e.individual ? `<span class="tag" title="Empresário individual ou MEI: o contato é de uma pessoa física">MEI/individual</span>` : ""}<span class="tag">${e.fonte === "receita" ? "Receita" : "Mapa"}</span></h2>
+    <div class="meta">${esc(e.nicho)} · ${esc(e.cidade)}${e.cnpj ? " · CNPJ " + esc(formatarCnpj(e.cnpj)) : ""}<br>
+      ${contatos}<br>${esc(e.endereco || "endereço não informado")}
+      ${e.instagram ? ` · Instagram: @${esc(e.instagram.replace(/^@/,""))}` : ""}</div>
+    ${dominio && e.status === "novo" ? `<div class="aviso">E-mail com domínio próprio: confira se já tem site em <a href="https://${esc(dominio)}" target="_blank" rel="noopener">${esc(dominio)}</a>.</div>` : ""}
+    ${e.status === "novo" ? `<pre>${esc(mensagem(e))}</pre>` : ""}
+    ${blocoLembrete}
+    <div class="acoes">${botoesStatus}</div>
+  </section>`;
+}
+function render(){
+  const lista = todas().filter(visivel);
+  const c = renderAbas(lista);
+  const itens = aba === "dia" ? listaDoDia(lista) : aba === "lembretes" ? lembretesDeHoje(lista)
+    : ordenar(lista.filter(e => e.status === aba));
+  const mais = itens.length > mostrar ? `<div class="acoes" style="justify-content:center"><button class="cinza" id="mostrarMais">Mostrar mais (${num(itens.length - mostrar)} restantes)</button></div>` : "";
+  $("lista").innerHTML = itens.length ? itens.slice(0, mostrar).map(card).join("") + mais
+    : `<div class="vazio">${aba==="dia" ? (catalogo.size || c.enviado ? "Ninguém novo com contato por aqui. Marque mais nichos ou busque outra cidade." : "Nenhum contato ainda. Faça uma busca acima.") : aba==="lembretes" ? "Nenhum lembrete pra hoje. 🎉" : "Nada aqui ainda."}</div>`;
+}
+
+$("abas").addEventListener("click", ev => { const b = ev.target.closest("[data-aba]"); if(b){ aba = b.dataset.aba; mostrar = 50; render(); } });
+$("abas").addEventListener("change", ev => { if(ev.target.id === "filtroCidade"){ filtroCidade = ev.target.value; mostrar = 50; render(); } });
+$("lista").addEventListener("click", ev => {
+  if(ev.target.id === "mostrarMais"){ mostrar += 50; render(); return; }
+  const b = ev.target.closest("[data-acao]"); if(!b) return;
+  const id = b.dataset.id, atual = entrada(id); if(!atual) return;
+  const e = {...atual};
+  const acao = b.dataset.acao;
+  if(acao === "lembrete"){ e.lembretes = (e.lembretes || 0) + 1; e.ultimoContato = Date.now(); }
+  else {
+    if(acao === "enviado"){ e.enviadoEm = Date.now(); e.ultimoContato = Date.now(); e.lembretes = 0; }
+    e.status = acao;
+  }
+  db[id] = e;
+  gravar(db);
+  setTimeout(render, b.tagName === "A" ? 300 : 0);
+});
+$("marcarTodos").addEventListener("click", () => {
+  const caixas = [...document.querySelectorAll("#nichos input")]; const marcar = caixas.some(c => !c.checked);
+  caixas.forEach(c => c.checked = marcar);
+});
+
+// ---------- demonstração ----------
+const CIDADE_DEMO = "Cidade Exemplo - UF";
+// Empresas fictícias: nomes, telefones e endereços inventados para mostrar a ferramenta.
+const DEMO = [
+  {id: "d01", nome: "Café Grão Dourado", nicho: "Cafeteria", telefone: "(11) 90000-0101", endereco: "Rua das Flores, 120 - Centro", fonte: "receita"},
+  {id: "d02", nome: "Ótica Bela Visão", nicho: "Ótica", telefone: "(11) 90000-0102", endereco: "Avenida Brasil, 450 - Centro", fonte: "receita"},
+  {id: "d03", nome: "Studio Corte e Cor", nicho: "Salão de beleza", telefone: "(11) 90000-0103", endereco: "Rua Sete, 33 - Jardim Primavera", fonte: "receita", individual: true},
+  {id: "d04", nome: "Padaria Trigo Bom", nicho: "Padaria", telefone: "(11) 3000-0104", endereco: "Rua do Comércio, 89 - Centro", fonte: "receita"},
+  {id: "d05", nome: "Pet Amigo Banho e Tosa", nicho: "Pet shop", telefone: "(11) 90000-0105", endereco: null, fonte: "mapa"},
+  {id: "d06", nome: "Academia Movimento", nicho: "Academia", telefone: "(11) 90000-0106", endereco: "Avenida das Palmeiras, 1000 - Vila Nova", fonte: "receita"},
+  {id: "d07", nome: "Cantina da Praça", nicho: "Restaurante", telefone: "(11) 90000-0107", endereco: "Praça Central, 15 - Centro", fonte: "receita"},
+  {id: "d08", nome: "Clínica Pele Leve", nicho: "Clínica de estética", telefone: "(11) 90000-0108", endereco: "Rua Bela Vista, 210 - Jardim América", fonte: "receita"},
+  {id: "d09", nome: "Imobiliária Chave Certa", nicho: "Imobiliária", telefone: "(11) 3000-0109", endereco: "Avenida Brasil, 780 - Centro", fonte: "receita"},
+  {id: "d10", nome: "Auto Center Roda Firme", nicho: "Oficina mecânica", telefone: "(11) 90000-0110", endereco: "Rodovia Exemplo, km 2 - Distrito Industrial", fonte: "receita"},
+  {id: "d11", nome: "Sabor Caseiro Marmitas", nicho: "Restaurante", telefone: "(11) 90000-0111", endereco: null, fonte: "mapa", individual: true},
+  {id: "d12", nome: "Doce Fornada Confeitaria", nicho: "Padaria", telefone: "(11) 90000-0112", endereco: "Rua das Acácias, 54 - Vila Nova", fonte: "receita"},
+  {id: "d13", nome: "Odonto Sorriso Claro", nicho: "Dentista", telefone: "(11) 90000-0113", endereco: "Rua Bela Vista, 98 - Centro", fonte: "receita"},
+  {id: "d14", nome: "Moda Estação", nicho: "Loja de roupas", telefone: "(11) 90000-0114", endereco: "Rua do Comércio, 300 - Centro", fonte: "receita"},
+];
+// Um contato já enviado há 2 dias, para mostrar a aba de lembretes.
+function semearDemo(){
+  const antes = Date.now() - 2 * DIA - 60 * 1000;
+  db = {d15: {id: "d15", nome: "Barbearia Navalha Fina", nicho: "Salão de beleza", telefone: "(11) 90000-0115",
+              endereco: "Rua Sete, 140 - Centro", fonte: "receita", cidade: CIDADE_DEMO, status: "enviado",
+              enviadoEm: antes, ultimoContato: antes, lembretes: 0}};
+  gravar(db);
+}
+function mascarar(t){ return t ? String(t).replace(/\)\s*(9?)\d{4}-/, (m, p) => `) ${p}••••-`) : t; }
+
+function executarBusca(){
+  const nichos = nichosMarcados();
+  if(!nichos.length){ $("status").textContent = "Marque pelo menos um nicho."; return; }
+  montarCatalogo(CIDADE_DEMO, DEMO.filter(e => nichos.includes(e.nicho)).map(e => ({...e, cidade: CIDADE_DEMO})));
+  filtroCidade = CIDADE_DEMO; mostrar = 50; aba = "dia"; render();
+  const n = todas().filter(visivel).filter(e => e.status === "novo").length;
+  $("status").textContent = `Demonstração: ${n} ${n === 1 ? "empresa fictícia nova" : "empresas fictícias novas"}. Na versão real, a busca usa a base da Receita Federal e o OpenStreetMap.`;
+}
+$("lista").addEventListener("click", ev => {
+  if(!ev.target.closest('a[href="#demo"]')) return;
+  ev.preventDefault();
+  $("status").textContent = "Demonstração: na versão real, este botão abre o WhatsApp (ou o Google) com a mensagem pronta. O status foi atualizado mesmo assim.";
+});
+$("buscar").addEventListener("click", executarBusca);
+$("atualizar").addEventListener("click", () => { semearDemo(); executarBusca(); });
+
+if(!Object.keys(db).length) semearDemo();
+montarNichos();
+executarBusca();
+</script>
+</body>
+</html>
